@@ -702,6 +702,9 @@ $("#cpBody").addEventListener("click", async e => {
 // ---------- platform status (spec 2026-11-19-platform-status-design.md §6) ----------
 // read-only view of the hourly check (public.platform_status(): platform admin + aal2). Colors always come with a word.
 const ST_WORD = { ok: "תקין", warn: "אזהרה", bad: "בעיה", unknown: "לא נבדק", manual: "בדיקה ידנית" };
+// a manual row only knows that its page was opened, so its colour never reads as "fine" (David 1.12)
+const ST_OPENED = { ok: "נפתח בזמן", warn: "עבר זמן מאז שנפתח", bad: "עבר הרבה זמן מאז שנפתח" };
+const stWord = i => (i.grp === "manual" && ST_OPENED[i.level]) || ST_WORD[i.level] || i.level;
 const ST_GRP = [["cost", "עולה כסף"], ["free", "מכסות חינם"], ["runs", "ריצות ותקינות"], ["manual", "בדיקה ידנית"]];
 const ST_CH = { email: "מייל", whatsapp: "וואטסאפ", off: "כבוי" };
 const stRpc = (fn, args = {}) => sb("/rest/v1/rpc/" + fn, { method: "POST", body: JSON.stringify(args) });
@@ -713,7 +716,7 @@ function stRow(i) {
   const lvl = i.level === "manual" ? "manual" : i.level;
   return `<div class="st-row" data-key="${esc(i.key)}" data-level="${esc(lvl)}">
     <span class="st-dot st-${esc(lvl)}" aria-hidden="true"></span>
-    <div class="st-name"><b>${esc(i.title)}</b><span class="sr"> – ${esc(ST_WORD[lvl] || lvl)}</span><span class="muted small">${esc(i.explain)}</span></div>
+    <div class="st-name"><b>${esc(i.title)}</b><span class="sr"> – ${esc(stWord(i))}</span><span class="muted small">${esc(i.explain)}</span></div>
     <div class="st-read${lvl === "bad" ? " st-badtxt" : ""}">${esc(i.reading)}${i.note ? `<span class="st-note">${esc(i.note)}</span>` : ""}</div>
     <div class="st-side">${pct != null && i.grp !== "manual" ? `<span class="st-bar" role="meter" aria-label="${esc(i.title)}" aria-valuemin="0" aria-valuemax="${esc(i.cap)}" aria-valuenow="${esc(i.value)}"><span class="st-${esc(lvl)}" data-pct="${pct}"></span></span>` : ""}
       ${i.link ? `<a class="st-link${i.grp === "manual" ? " st-open" : ""}" href="${esc(i.link)}" target="_blank" rel="noopener">${stLinkText(i)}</a>` : ""}</div>
@@ -742,7 +745,7 @@ async function drawStatus() {
   const head = [bad.length && (bad.length === 1 ? "בעיה אחת" : `${bad.length} בעיות`), warn.length && (warn.length === 1 ? "אזהרה אחת" : `${warn.length} אזהרות`)].filter(Boolean).join(" · ") || "הכול תקין";
   box.innerHTML = `<div class="st-sum st-sum-${attn.length ? (red ? "bad" : "warn") : "ok"}">
       <span class="st-dot st-${attn.length ? (red ? "bad" : "warn") : "ok"}" aria-hidden="true"></span>
-      <div><b>${head}</b>${attn.length ? `<ul class="st-attn">${attn.map(i => `<li><button type="button" class="st-go" data-key="${esc(i.key)}"><span class="st-dot st-${esc(i.level)}" aria-hidden="true"></span><span>${ST_WORD[i.level]}: ${esc(i.title)}</span></button></li>`).join("")}</ul>` : ""}<span class="muted small">נבדק לאחרונה ${esc(hm(S.checked_at))} · נבדק כל שעה</span></div>
+      <div><b>${head}</b>${attn.length ? `<ul class="st-attn">${attn.map(i => `<li><button type="button" class="st-go" data-key="${esc(i.key)}"><span class="st-dot st-${esc(i.level)}" aria-hidden="true"></span><span>${esc(stWord(i))}: ${esc(i.title)}</span></button></li>`).join("")}</ul>` : ""}<span class="muted small">נבדק לאחרונה ${esc(hm(S.checked_at))} · נבדק כל שעה</span></div>
       <button type="button" class="btn-line small st-now">בדיקה עכשיו</button></div>
     ${ST_GRP.map(([g, t]) => { const rows = items.filter(i => i.grp === g); return rows.length ? `<section class="st-grp"><h3>${t}</h3><div class="st-card">${rows.map(stRow).join("")}</div></section>` : "" }).join("")}
     <div class="st-foot"><p class="muted small">${S.alert_channel === "off" ? "התראות כבויות: לא הוגדרו כתובות מייל" : `התראות במייל${S.alert_count ? ` ל־${esc(S.alert_count)} כתובות` : ""}: אדום – מיד · צהוב – סיכום ב־08:00`}</p>
