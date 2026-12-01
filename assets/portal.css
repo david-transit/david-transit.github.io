@@ -336,6 +336,10 @@ body.cp-open{overflow:auto}
 .st-sum-warn{border-inline-start-color:var(--ys-amber)}
 .st-sum>div{flex:1;display:flex;flex-direction:column}
 .st-sum b{font-size:17px}
+.st-attn{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;align-items:flex-start}
+.st-go{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 6px;margin-inline-start:-6px;border:0;border-radius:6px;background:none;font:inherit;color:inherit;text-align:start;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.st-go:hover{background:var(--ys-grey-tint)}
+.st-row:focus{outline:2px solid var(--ys-primary);outline-offset:-2px}
 .st-grp{margin-bottom:18px}
 .st-grp h3{font-size:18px;font-weight:700;color:var(--ys-text);margin:0 0 8px}
 .st-card{background:var(--ys-card);border:1px solid var(--ys-line);border-radius:var(--r)}

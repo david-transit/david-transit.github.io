@@ -736,11 +736,12 @@ async function drawStatus() {
   if (!live()) return;
   const items = S.items || [];
   if (!items.length) { box.innerHTML = '<p class="cp-empty">עוד לא נבדק. הבדיקה הראשונה תרוץ בשעה הקרובה.</p>'; return }
-  const attn = items.filter(i => i.level === "bad" || i.level === "warn"), red = attn.some(i => i.level === "bad");
-  const head = !attn.length ? "הכול תקין" : attn.length === 1 ? "דבר אחד דורש תשומת לב" : `${attn.length} דברים דורשים תשומת לב`;
+  // the summary names what needs attention, problems before warnings; each name jumps to its row (David 1.12)
+  const bad = items.filter(i => i.level === "bad"), warn = items.filter(i => i.level === "warn"), attn = [...bad, ...warn], red = bad.length > 0;
+  const head = [bad.length && (bad.length === 1 ? "בעיה אחת" : `${bad.length} בעיות`), warn.length && (warn.length === 1 ? "אזהרה אחת" : `${warn.length} אזהרות`)].filter(Boolean).join(" · ") || "הכול תקין";
   box.innerHTML = `<div class="st-sum st-sum-${attn.length ? (red ? "bad" : "warn") : "ok"}">
       <span class="st-dot st-${attn.length ? (red ? "bad" : "warn") : "ok"}" aria-hidden="true"></span>
-      <div><b>${head}</b><span class="muted small">נבדק לאחרונה ${esc(hm(S.checked_at))} · נבדק כל שעה</span></div>
+      <div><b>${head}</b>${attn.length ? `<ul class="st-attn">${attn.map(i => `<li><button type="button" class="st-go" data-key="${esc(i.key)}"><span class="st-dot st-${esc(i.level)}" aria-hidden="true"></span><span>${ST_WORD[i.level]}: ${esc(i.title)}</span></button></li>`).join("")}</ul>` : ""}<span class="muted small">נבדק לאחרונה ${esc(hm(S.checked_at))} · נבדק כל שעה</span></div>
       <button type="button" class="btn-line small st-now">בדיקה עכשיו</button></div>
     ${ST_GRP.map(([g, t]) => { const rows = items.filter(i => i.grp === g); return rows.length ? `<section class="st-grp"><h3>${t}</h3><div class="st-card">${rows.map(stRow).join("")}</div></section>` : "" }).join("")}
     <div class="st-foot"><p class="muted small">${S.alert_channel === "off" ? "התראות כבויות: לא הוגדרו כתובות מייל" : `התראות במייל${S.alert_count ? ` ל־${esc(S.alert_count)} כתובות` : ""}: אדום – מיד · צהוב – סיכום ב־08:00`}</p>
@@ -758,6 +759,12 @@ async function drawStatus() {
 $("#cpBody").addEventListener("click", async e => {
   if (CTAB !== "status") return;
   if (e.target.closest(".st-retry")) return drawStatus();
+  const go = e.target.closest(".st-go");
+  if (go) {
+    const row = [...document.querySelectorAll("#cpBody .st-row")].find(r => r.dataset.key === go.dataset.key);
+    if (row) { row.tabIndex = -1; row.scrollIntoView({ block: "center" }); row.focus({ preventScroll: true }) }
+    return;
+  }
   const ed = e.target.closest(".st-emedit"), cancel = e.target.closest(".st-emcancel");
   if (ed || cancel) {
     const f = $("#stEm"), btn = $("#cpBody .st-emedit"), open = !!ed && f.hidden;
