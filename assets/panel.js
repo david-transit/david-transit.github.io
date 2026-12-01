@@ -706,6 +706,8 @@ const ST_GRP = [["cost", "עולה כסף"], ["free", "מכסות חינם"], ["
 const ST_CH = { email: "מייל", whatsapp: "וואטסאפ", off: "כבוי" };
 const stRpc = (fn, args = {}) => sb("/rest/v1/rpc/" + fn, { method: "POST", body: JSON.stringify(args) });
 const hm = x => { const d = x ? new Date(x) : null; return d && !isNaN(d) ? d.toLocaleTimeString("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" }) : "" };
+// a manual row: opening the page records the date (David 1.12)
+const stLinkText = i => i.grp === "manual" ? "פתיחת הבדיקה" : /^https:\/\/github\.com\//.test(i.link) ? "פתיחה ב־GitHub" : "ללוח של הספק";
 function stRow(i) {
   const pct = i.cap > 0 && i.value != null ? Math.min(100, Math.round(i.value / i.cap * 100)) : null;
   const lvl = i.level === "manual" ? "manual" : i.level;
@@ -714,8 +716,7 @@ function stRow(i) {
     <div class="st-name"><b>${esc(i.title)}</b><span class="sr"> – ${esc(ST_WORD[lvl] || lvl)}</span><span class="muted small">${esc(i.explain)}</span></div>
     <div class="st-read${lvl === "bad" ? " st-badtxt" : ""}">${esc(i.reading)}${i.note ? `<span class="st-note">${esc(i.note)}</span>` : ""}</div>
     <div class="st-side">${pct != null && i.grp !== "manual" ? `<span class="st-bar" role="meter" aria-label="${esc(i.title)}" aria-valuemin="0" aria-valuemax="${esc(i.cap)}" aria-valuenow="${esc(i.value)}"><span class="st-${esc(lvl)}" data-pct="${pct}"></span></span>` : ""}
-      ${i.link ? `<a class="st-link" href="${esc(i.link)}" target="_blank" rel="noopener">${i.grp === "manual" ? "ללוח של הספק" : "פתיחה ב־GitHub"}</a>` : ""}
-      ${i.grp === "manual" ? '<button type="button" class="btn-line small st-mark">בדקתי עכשיו</button>' : ""}</div>
+      ${i.link ? `<a class="st-link${i.grp === "manual" ? " st-open" : ""}" href="${esc(i.link)}" target="_blank" rel="noopener">${stLinkText(i)}</a>` : ""}</div>
   </div>`;
 }
 // the session may drop to aal1 while the tab is open (e.g. another tab signed in): go back through cpDraw, which asks for the code
@@ -772,18 +773,23 @@ $("#cpBody").addEventListener("click", async e => {
     if (open) $("#stEmList").focus(); else { f.reset(); $("#stEmMsg").textContent = ""; btn.focus() }
     return;
   }
-  const now = e.target.closest(".st-now"), mark = e.target.closest(".st-mark");
-  if (!now && !mark) return;
+  const mark = e.target.closest(".st-open");
+  if (mark) { // the link itself opens the page; only a recorded answer changes the row
+    try {
+      await stRpc("platform_status_mark", { p_key: mark.closest(".st-row").dataset.key });
+      return drawStatus();
+    } catch (err) { if (stForbidden(err) && aal() !== "aal2") return cpDraw(); cmsg("הדף נפתח, אבל התאריך לא נרשם", "err") }
+    return;
+  }
+  const now = e.target.closest(".st-now");
+  if (!now) return;
   if (aal() !== "aal2") return cpDraw();
-  const b = now || mark; b.disabled = true;
+  const b = now; b.disabled = true;
   try {
-    if (now) {
-      if (await stRpc("platform_status_refresh") === "too_soon") { cmsg("אפשר לבדוק שוב בעוד דקה–שתיים"); b.disabled = false; return }
-      cmsg("הבדיקה רצה…"); await new Promise(r => setTimeout(r, 8000));
-      if (CTAB !== "status") return; // the user moved to another tab meanwhile: leave it alone
-      cmsg(""); return drawStatus();
-    }
-    await stRpc("platform_status_mark", { p_key: mark.closest(".st-row").dataset.key }); return drawStatus();
+    if (await stRpc("platform_status_refresh") === "too_soon") { cmsg("אפשר לבדוק שוב בעוד דקה–שתיים"); b.disabled = false; return }
+    cmsg("הבדיקה רצה…"); await new Promise(r => setTimeout(r, 8000));
+    if (CTAB !== "status") return; // the user moved to another tab meanwhile: leave it alone
+    cmsg(""); return drawStatus();
   } catch (err) {
     b.disabled = false;
     if (stForbidden(err)) return cpDraw();
